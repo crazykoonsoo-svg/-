@@ -3,6 +3,7 @@ import { preparePublishedArticle } from "@/lib/content";
 import { articleLinkModifiedAt } from "@/lib/article-links";
 import { publicationTime } from "@/lib/publication";
 import { getPostExtraFields } from "@/lib/post-extra-fields";
+import { POST_READ_CACHE_TAG } from "@/lib/post-indexing";
 
 // 목록/집계용 조회에서는 글 본문(content)처럼 무거운 컬럼을 빼고 가져옵니다.
 // content를 매번 select("*")로 통째로 가져오면 홈페이지·사이트맵·카테고리 집계 등
@@ -10,7 +11,7 @@ import { getPostExtraFields } from "@/lib/post-extra-fields";
 // Egress 한도를 초과시키는 주된 원인이 되었습니다. 목록 카드에는 본문이 필요 없으므로
 // 가벼운 컬럼만 선택합니다. (개별 글 상세는 getPostBySlug에서 계속 select("*")로 가져옵니다.)
 const LIST_COLUMNS =
-  "id, title, slug, excerpt, category, tags, cover_image, cover_image_alt, author, published_at, updated_at, status, reading_time, views";
+  "id, title, slug, excerpt, category, tags, cover_image, cover_image_alt, author, published_at, updated_at, status, reading_time, views, canonical_url";
 
 // Supabase 클라이언트는 내부적으로 fetch()를 사용하는데, Next.js가 서버 코드의
 // fetch() 호출을 자동으로 캐싱해버리는 경우가 있습니다. sitemap.ts에 dynamic =
@@ -22,7 +23,7 @@ const LIST_COLUMNS =
 // 대신 홈페이지와 같은 60초 주기로 캐시를 새로고침하도록(next.revalidate) 바꿔서,
 // 정적 빌드와 충돌 없이도 오래된 응답이 영원히 박제되는 일은 없게 합니다.
 function freshFetch(input: any, init?: any) {
-  return fetch(input, { ...init, next: { revalidate: 60 } });
+  return fetch(input, { ...init, next: { revalidate: 60, tags: [POST_READ_CACHE_TAG] } });
 }
 
 function getSupabase() {
@@ -51,7 +52,14 @@ function toPost(row: any): Post {
 
 function toPublishedPost(row: any): Post {
   const post = toPost(row);
-  return { ...post, updatedAt: articleLinkModifiedAt(post.slug, post.updatedAt) };
+  const updatedAt = articleLinkModifiedAt(post.slug, post.updatedAt);
+  const publishedTime = Date.parse(post.publishedAt);
+  const updatedTime = Date.parse(updatedAt);
+  const modifiedTime = Math.max(
+    Number.isFinite(publishedTime) ? publishedTime : -Infinity,
+    Number.isFinite(updatedTime) ? updatedTime : -Infinity,
+  );
+  return { ...post, updatedAt: Number.isFinite(modifiedTime) ? new Date(modifiedTime).toISOString() : "" };
 }
 
 function toPublishedArticle(row: any): Post {
