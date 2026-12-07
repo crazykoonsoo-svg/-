@@ -21,3 +21,20 @@ const excludedPostSlugs = new Set([
 export function isPostIndexable(slug: string): boolean {
   return !excludedPostSlugs.has(slug);
 }
+
+export const POST_READ_CACHE_TAG = "blog-posts";
+
+export function indexablePostUrl(site: string, slug: string, canonical?: string | null): string | undefined {
+  if (!slug || !isPostIndexable(slug) || slug === "." || slug === ".." || /[/\\]/.test(slug)) return;
+  const url = new URL(`/blog/${encodeURIComponent(slug)}`, site);
+  if (canonical?.trim()) {
+    try {
+      const target = new URL(canonical, site);
+      if (target.origin !== url.origin || target.search || target.hash ||
+          decodeURIComponent(target.pathname.replace(/\/$/, "")) !== decodeURIComponent(url.pathname)) return;
+    } catch {
+      return;
+    }
+  }
+  return url.href;
+}

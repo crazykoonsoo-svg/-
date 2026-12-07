@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
-import { isPostIndexable } from "@/lib/post-indexing";
+import { indexablePostUrl } from "@/lib/post-indexing";
 
 function validDate(value?: string): Date | undefined {
   if (!value) return undefined;
@@ -19,12 +19,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       { url: SITE_URL, changeFrequency: "daily", priority: 1.0 },
       { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
-      ...posts.filter((post) => isPostIndexable(post.slug)).map((post) => ({
-        url: `${SITE_URL}/blog/${post.slug}`,
-        lastModified: validDate(post.updatedAt) ?? validDate(post.publishedAt),
-        changeFrequency: "weekly" as const,
-        priority: 0.8,
-      })),
+      ...posts.flatMap((post) => {
+        const url = indexablePostUrl(SITE_URL, post.slug, post.canonicalUrl);
+        return url ? [{
+          url,
+          lastModified: validDate(post.updatedAt) ?? validDate(post.publishedAt),
+          changeFrequency: "weekly" as const,
+          priority: 0.8,
+        }] : [];
+      }),
     ];
   } catch (err) {
     // 여기서 원인을 로그로 남겨야 Vercel Logs에서 실제 에러를 확인할 수 있습니다.

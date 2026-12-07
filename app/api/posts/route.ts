@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { updatePublicPostCaches } from "@/lib/post-publication-effects";
 
 function getSupabase() {
   const url = process.env.SUPABASE_URL;
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
     }).select().single();
 
     if (error) throw error;
+    await updatePublicPostCaches(null, data);
     return NextResponse.json({ post: data }, { status: 201 });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
