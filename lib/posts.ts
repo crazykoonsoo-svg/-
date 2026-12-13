@@ -102,8 +102,10 @@ export async function getAllPostsAdmin(): Promise<Post[]> {
 
 export async function getPostBySlug(slug: string): Promise<Post | null> {
   const supabase = getSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase.from("posts").select("*").eq("slug", slug).single();
+  if (!supabase) throw new Error("The post database is unavailable.");
+
+  const { data, error } = await supabase.from("posts").select("*").eq("slug", slug).maybeSingle();
+  if (error) throw new Error("Unable to read the post from Supabase.");
   if (!data) return null;
   return data.status === "published" ? toPublishedArticle(data) : toPost(data);
 }
