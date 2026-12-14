@@ -1,6 +1,7 @@
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
+import { getAllPosts } from "@/lib/posts";
 import { SITE_URL } from "@/lib/seo";
 import { indexablePostUrl } from "@/lib/post-indexing";
 
@@ -11,30 +12,18 @@ function validDate(value?: string): Date | undefined {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // 빌드 시에는 기본 페이지만, 런타임에 동적 생성
-  try {
-    const { getAllPosts } = await import("@/lib/posts");
-    const posts = await getAllPosts();
-
-    return [
-      { url: SITE_URL, changeFrequency: "daily", priority: 1.0 },
-      { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
-      ...posts.flatMap((post) => {
-        const url = indexablePostUrl(SITE_URL, post.slug, post.canonicalUrl);
-        return url ? [{
-          url,
-          lastModified: validDate(post.updatedAt) ?? validDate(post.publishedAt),
-          changeFrequency: "weekly" as const,
-          priority: 0.8,
-        }] : [];
-      }),
-    ];
-  } catch (err) {
-    // 여기서 원인을 로그로 남겨야 Vercel Logs에서 실제 에러를 확인할 수 있습니다.
-    console.error("[sitemap] 생성 중 에러 발생, 기본 URL만 반환합니다:", err);
-    return [
-      { url: SITE_URL, changeFrequency: "daily", priority: 1.0 },
-      { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
-    ];
-  }
+  const posts = await getAllPosts();
+  return [
+    { url: SITE_URL, changeFrequency: "daily", priority: 1.0 },
+    { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.5 },
+    ...posts.flatMap((post) => {
+      const url = indexablePostUrl(SITE_URL, post.slug, post.canonicalUrl);
+      return url ? [{
+        url,
+        lastModified: validDate(post.updatedAt) ?? validDate(post.publishedAt),
+        changeFrequency: "weekly" as const,
+        priority: 0.8,
+      }] : [];
+    }),
+  ];
 }

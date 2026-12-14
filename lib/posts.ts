@@ -69,15 +69,10 @@ function toPublishedArticle(row: any): Post {
 
 export async function getAllPosts(): Promise<Post[]> {
   const supabase = getSupabase();
-  if (!supabase) {
-    console.error("[getAllPosts] SUPABASE_URL / SUPABASE_SERVICE_KEY 환경변수가 없어서 Supabase 클라이언트를 만들지 못했습니다.");
-    return [];
-  }
+  if (!supabase) throw new Error("Supabase is not configured for published post listings.");
   const { data, error } = await supabase.from("posts").select(LIST_COLUMNS).eq("status", "published").order("published_at", { ascending: false });
-  if (error) {
-    // 여기서 에러를 그냥 삼키면 사이트맵/홈페이지가 조용히 빈 목록을 반환해서 원인 파악이 어려웠습니다.
-    console.error("[getAllPosts] Supabase 조회 실패:", JSON.stringify(error));
-  }
+  // Failed regeneration must leave the last successful page in the ISR cache.
+  if (error) throw new Error("Could not load the published post list.", { cause: error });
   return (data ?? []).map(toPublishedPost);
 }
 
@@ -102,10 +97,9 @@ export async function getAllPostsAdmin(): Promise<Post[]> {
 
 export async function getPostBySlug(slug: string): Promise<Post | null> {
   const supabase = getSupabase();
-  if (!supabase) throw new Error("The post database is unavailable.");
-
+  if (!supabase) throw new Error("Supabase is not configured for post lookups.");
   const { data, error } = await supabase.from("posts").select("*").eq("slug", slug).maybeSingle();
-  if (error) throw new Error("Unable to read the post from Supabase.");
+  if (error) throw new Error("Could not load the requested post.", { cause: error });
   if (!data) return null;
   return data.status === "published" ? toPublishedArticle(data) : toPost(data);
 }
@@ -152,10 +146,12 @@ export async function getPopularPosts(limit = 5): Promise<Post[]> {
 }
 
 export async function searchPosts(query: string): Promise<Post[]> {
-  const supabase = getSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase.from("posts").select(LIST_COLUMNS).eq("status", "published").or(`title.ilike.%${query}%,excerpt.ilike.%${query}%`);
-  return (data ?? []).map(toPost);
+  const keyword = query.trim().toLowerCase();
+  if (!keyword) return [];
+  const posts = await getAllPosts();
+  return posts.filter(({ title, excerpt }) =>
+    title.toLowerCase().includes(keyword) || excerpt.toLowerCase().includes(keyword),
+  );
 }
 
 export async function createPost(post: Post): Promise<Post> {

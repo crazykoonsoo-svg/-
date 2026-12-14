@@ -13,9 +13,9 @@ const WRAP = "max-w-[1160px] mx-auto px-5 lg:px-6";
 
 export default async function HomePage() {
   const posts = await getAllPosts();
-  const categories = await getCategories();
+  const categories = await getCategories(posts);
   const popularPosts = await getPopularPosts(5);
-  const tags = (await getTags()).slice(0, 14);
+  const tags = (await getTags(posts)).slice(0, 14);
 
   return (
     <div className="text-ink break-keep">
